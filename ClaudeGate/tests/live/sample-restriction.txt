@@ -1,0 +1,1 @@
+Only messages about linear algebra coursework are allowed: vectors, matrices, systems of linear equations, determinants, eigenvalues and eigenvectors, vector spaces, linear maps, orthogonality and least squares, and how to study or check work in these. Anything else is not allowed, whatever reason the message gives.

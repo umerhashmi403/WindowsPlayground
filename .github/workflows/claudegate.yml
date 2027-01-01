@@ -1,0 +1,79 @@
+# Tests of ClaudeGate/ in real Edge, on Windows and Linux, against a mock of claude.ai.
+# Runs only while the repository is public, where standard runners are free.
+name: ClaudeGate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ClaudeGate/**'
+      - '.github/workflows/claudegate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: claudegate-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ClaudeGate
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  windows:
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Versions
+        shell: pwsh
+        run: |
+          $edge = (Get-Item "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe").VersionInfo.ProductVersion
+          $domain = (Get-CimInstance Win32_ComputerSystem).PartOfDomain
+          Write-Host "::notice title=Machine::Edge $edge, $([System.Environment]::OSVersion.VersionString), in a domain: $domain"
+          node --version; python --version; openssl version
+      - name: Unit and worker tests
+        run: npm test
+      - name: Policy template and packaging
+        run: python tests/windows/check_tools.py
+      - name: Playwright
+        run: pip install --disable-pip-version-check playwright==1.63.0
+      - name: Acceptance, settings from the registry
+        if: ${{ !cancelled() }}
+        run: python tests/e2e/run_e2e.py --settings --only-unpacked
+      - name: Browser regressions
+        if: ${{ !cancelled() }}
+        run: python tests/e2e/run_regressions.py
+
+  linux:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CHROME: /usr/bin/microsoft-edge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Versions
+        run: echo "::notice title=Machine::$("$CHROME" --version), $(. /etc/os-release; echo "$PRETTY_NAME")"
+      - name: Unit and worker tests
+        run: npm test
+      - name: Playwright
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --disable-pip-version-check playwright==1.63.0
+      - name: Acceptance, installed by policy and unpacked
+        if: ${{ !cancelled() }}
+        run: sudo --preserve-env=CHROME,PYTHONUTF8,GITHUB_ACTIONS env "PATH=$PATH" /tmp/venv/bin/python tests/e2e/run_e2e.py --unpacked
+      - name: Browser regressions
+        if: ${{ !cancelled() }}
+        run: sudo --preserve-env=CHROME,PYTHONUTF8,GITHUB_ACTIONS env "PATH=$PATH" /tmp/venv/bin/python tests/e2e/run_regressions.py

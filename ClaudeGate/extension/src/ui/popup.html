@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Classifier Gate</title>
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Classifier Gate</h1>
+      <p id="summary" class="muted">Loading…</p>
+    </div>
+    <a id="openLog" href="#" class="link">Decision log</a>
+  </header>
+
+  <div id="warnings"></div>
+
+  <main id="statusView">
+    <section>
+      <h2>Pending and active</h2>
+      <div id="live" class="list"></div>
+    </section>
+
+    <section>
+      <button id="newBtn" class="primary wide">New restriction</button>
+      <p id="capNote" class="muted small" hidden></p>
+    </section>
+
+    <details id="historyBox">
+      <summary>History (<span id="historyCount">0</span>)</summary>
+      <div id="history" class="list"></div>
+    </details>
+  </main>
+
+  <main id="formView" hidden>
+    <h2>New restriction</h2>
+    <label class="field">
+      <span>Restriction</span>
+      <textarea id="text" rows="6" placeholder="Write what may be sent while this restriction is active."></textarea>
+      <span class="muted small"><span id="textCount">0</span> / <span id="textMax">0</span></span>
+    </label>
+    <label class="field">
+      <span>Label (shown in block messages)</span>
+      <input id="label" type="text" maxlength="40" placeholder="e.g. Coursework only">
+    </label>
+
+    <fieldset class="field">
+      <legend>Starts</legend>
+      <label class="radio"><input type="radio" name="start" value="now" checked> Now</label>
+      <label class="radio"><input type="radio" name="start" value="after"> After a delay</label>
+      <div id="afterBox" class="dhm" hidden>
+        <input id="delayD" type="number" min="0" value="0" aria-label="Delay days"><span>d</span>
+        <input id="delayH" type="number" min="0" value="0" aria-label="Delay hours"><span>h</span>
+        <input id="delayM" type="number" min="0" value="30" aria-label="Delay minutes"><span>min</span>
+      </div>
+      <label class="radio"><input type="radio" name="start" value="at"> At a date and time</label>
+      <div id="atBox" hidden>
+        <input id="startAt" type="datetime-local" aria-label="Start date and time">
+      </div>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Lasts</legend>
+      <div class="dhm">
+        <input id="durD" type="number" min="0" value="0" aria-label="Duration days"><span>d</span>
+        <input id="durH" type="number" min="0" value="2" aria-label="Duration hours"><span>h</span>
+        <input id="durM" type="number" min="0" value="0" aria-label="Duration minutes"><span>min</span>
+      </div>
+    </fieldset>
+
+    <div id="preview" class="preview"></div>
+    <p id="formError" class="error" hidden></p>
+
+    <div class="row">
+      <button id="cancelForm">Cancel</button>
+      <button id="reviewBtn" class="primary">Review</button>
+    </div>
+  </main>
+
+  <main id="confirmView" hidden>
+    <h2>Commit this restriction?</h2>
+    <p class="warn-text">Once committed, nothing can remove, shorten, edit or loosen it until it ends.</p>
+    <dl class="facts">
+      <dt>Label</dt><dd id="cLabel"></dd>
+      <dt>Starts</dt><dd id="cStart"></dd>
+      <dt>Ends</dt><dd id="cEnd"></dd>
+      <dt>Lasts</dt><dd id="cDur"></dd>
+    </dl>
+    <div class="fulltext" id="cText"></div>
+    <p class="muted small" id="cTimingNote"></p>
+    <p class="small" id="cSharing"></p>
+    <label class="field">
+      <span>Type <strong id="phrase"></strong> to commit</span>
+      <input id="phraseInput" type="text" autocomplete="off" spellcheck="false">
+    </label>
+    <p id="confirmError" class="error" hidden></p>
+    <div class="row">
+      <button id="backBtn">Back</button>
+      <button id="commitBtn" class="danger" disabled>Commit</button>
+    </div>
+  </main>
+
+  <script src="../shared/core.js"></script>
+  <script src="ui-common.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

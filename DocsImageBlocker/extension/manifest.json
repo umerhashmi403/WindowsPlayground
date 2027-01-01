@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Inserted Image Blocker for Google Docs™",
+  "version": "1.0.1",
+  "description": "Hides images and drawings inserted in Google Docs™ documents. Menus and icons stay visible. Not affiliated with Google.",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["https://docs.google.com/*"],
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "docs_images", "enabled": true, "path": "rules.json" }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://docs.google.com/document/*",
+        "https://docs.google.com/a/*/document/*"
+      ],
+      "js": ["page-gate.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://docs.google.com/document/*",
+        "https://docs.google.com/a/*/document/*"
+      ],
+      "css": ["page.css"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
+}

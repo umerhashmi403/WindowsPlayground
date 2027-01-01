@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Classifier Gate: decision log</title>
+  <link rel="stylesheet" href="common.css">
+  <style>
+    body { padding: 20px 28px; max-width: 1400px; margin: 0 auto; }
+    h1 { font-size: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin: 12px 0 18px; }
+    .panel { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--panel); }
+    .panel h2 { margin-top: 0; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    th { font-size: 12px; color: var(--muted); position: sticky; top: 0; background: var(--bg); }
+    td.msg { max-width: 520px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    td.msg .clip { max-height: 6.5em; overflow: hidden; }
+    td.msg.open .clip { max-height: none; }
+    td.time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    td.conv { font-family: ui-monospace, monospace; font-size: 11px; }
+    .kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 12px; }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; overflow-wrap: anywhere; }
+    .controls { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
+    .controls input { max-width: 280px; }
+    #keyBox .row { display: flex; gap: 8px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Classifier Gate</h1>
+  <p class="muted">Read-only. Restrictions are added from the toolbar popup and can't be changed here.</p>
+
+  <div id="warnings"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Admin policy</h2>
+      <dl class="kv" id="policy"></dl>
+    </div>
+    <div class="panel">
+      <h2>Enforcement</h2>
+      <dl class="kv" id="enforcement"></dl>
+    </div>
+    <div class="panel" id="keyBox" hidden>
+      <h2>Local API key</h2>
+      <p class="small muted">Used only when admin policy sets no key (for example while checking whether this device delivers extension policy). Setting or clearing it can never loosen a restriction: without a working key, messages are blocked.</p>
+      <div class="row">
+        <input id="keyInput" type="text" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+        <button id="keySave">Save</button>
+      </div>
+      <p id="keyMsg" class="small muted"></p>
+    </div>
+  </div>
+
+  <h2>Decision log</h2>
+  <div class="controls">
+    <input id="filter" type="text" placeholder="Filter by text, label or reason">
+    <label class="small"><input id="deniedOnly" type="checkbox"> Denied only</label>
+    <span id="count" class="muted small"></span>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Time</th><th>Kind</th><th>Conversation</th><th>Result</th><th>Restriction</th><th>Reason</th><th>Message</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p><button id="more" hidden>Show more</button></p>
+
+  <script src="../shared/core.js"></script>
+  <script src="ui-common.js"></script>
+  <script src="log.js"></script>
+</body>
+</html>

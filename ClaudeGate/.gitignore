@@ -1,0 +1,12 @@
+# Store packages and signing material
+dist/
+*.zip
+*.crx
+*.pem
+
+# Filled-in policy files carry the API key
+*.local.reg
+policy-filled*.reg
+
+node_modules/
+__pycache__/

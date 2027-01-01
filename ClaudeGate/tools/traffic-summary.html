@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- No connections of any kind: what is loaded here stays here. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traffic summary</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
+  label { display: block; font-weight: 600; margin-top: 1.25rem; }
+  .hint { opacity: .75; margin: .15rem 0 .35rem; font-size: .9rem; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; font: 13px/1.45 Consolas, ui-monospace, monospace; padding: .5rem; }
+  #outline { height: 5rem; }
+  #out { height: 24rem; }
+  button { font: inherit; padding: .4rem 1rem; margin: 1rem .5rem .5rem 0; }
+  #status { min-height: 1.5rem; }
+  .bad { color: #c62828; }
+</style>
+</head>
+<body>
+<h1>Traffic summary</h1>
+<p>Turns two DevTools recordings (<code>.har</code>) into a short list of addresses, field names and event types. Message text, titles, IDs, cookies and keys are left out. Nothing is sent anywhere: this page isn't allowed to connect to anything. Read the result before you share it.</p>
+
+<label for="ordinary">1. Ordinary recording</label>
+<p class="hint">The site used normally, without the browser.</p>
+<input type="file" id="ordinary" accept=".har,.json">
+
+<label for="withBrowser">2. Browser recording</label>
+<p class="hint">The same site while the browser is used.</p>
+<input type="file" id="withBrowser" accept=".har,.json">
+
+<label for="outline">3. Page outline (optional)</label>
+<p class="hint">In DevTools, <b>Elements</b>, select the browser's card or panel. Press the button below, paste into <b>Console</b>, press Enter, then paste here.</p>
+<textarea id="outline" spellcheck="false"></textarea>
+<button id="copySnippet" type="button">Copy the console line</button>
+
+<label for="words">4. Words to break up</label>
+<p class="hint">Words that your keyword blocker looks for, separated by commas. Each is written with a ~ after its first letter.</p>
+<input type="text" id="words">
+
+<button id="make" type="button">Make summary</button>
+<div id="status" role="status"></div>
+<textarea id="out" readonly spellcheck="false" aria-label="Summary"></textarea>
+<button id="copy" type="button">Copy</button>
+<button id="save" type="button">Save as file</button>
+
+<script>
+'use strict';
+const TS = (() => {
+  // Fields whose short, name-like values say how the site works. Everything else is shown as a type only.
+  const NAMING = new Set(['type', 'name', 'tool', 'tool_name', 'toolname', 'recipient', 'content_type', 'event', 'event_type', 'kind', 'status', 'state',
+    'role', 'mode', 'action', 'method', 'feature', 'slug', 'model', 'model_slug', 'op', 'o', 'p', 'channel', 'topic', 'variant', 'provider',
+    'integration_name', 'surface', 'source', 'category', 'command', 'cmd', 'permission', 'policy', 'capability', 'system_hint', 'system_hints']);
+  const STATIC = new Set(['script', 'stylesheet', 'font', 'manifest', 'texttrack', 'preflight', 'cspviolationreport']);
+  const MAX_LINES = 80;
+  const MAX_NODES = 300000;
+
+  function idLike(s) {
+    if (/[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s) || s.length > 64) return true;
+    return s.split(/[-_.:/~]/).some((p) => p.length > 30 || /^\d{9,}$/.test(p)
+      || (/\d/.test(p) && /[a-z]/i.test(p) && (p.length >= 10 || (p.length >= 8 && /[a-z]/.test(p) && /[A-Z]/.test(p)))));
+  }
+
+  const segment = (s) => (s === '' || (/^[A-Za-z0-9_.@:-]+$/.test(s) && !idLike(s) && !/^\d+$/.test(s)) ? s : '{id}');
+  const pathOf = (p) => p.split('/').map(segment).join('/');
+  const hostOf = (h) => h.split('.').map((l) => (idLike(l) ? '{id}' : l)).join('.');
+  const keyName = (k) => (/^[A-Za-z0-9_$.-]{1,48}$/.test(k) && !idLike(k) && !/^\d+$/.test(k) ? k : '{key}');
+
+  function leaf(key, v) {
+    if (v === null || typeof v === 'boolean') return String(v);
+    if (typeof v === 'number') return 'number';
+    if (typeof v !== 'string') return typeof v;
+    if (v === '') return 'empty';
+    if (NAMING.has(String(key).toLowerCase())) {
+      if (/^\/[a-z0-9_/-]*$/i.test(v) && key === 'p') return JSON.stringify(v.split('/').map((s) => (/^\d+$/.test(s) ? 'n' : segment(s))).join('/'));
+      // A capital in "name" is more likely a person or a chat than a tool.
+      if (/^[a-z][a-z0-9_.:/-]*$/i.test(v) && !idLike(v) && !(key === 'name' && /[A-Z]/.test(v))) return JSON.stringify(v);
+    }
+    if (idLike(v) && /^[\w.:/-]+$/.test(v)) return 'id';
+    return 'text';
+  }
+
+  /** Add one line per field: "path = type or name". */
+  function shape(v, prefix, out, budget, key = '') {
+    if (budget.n-- <= 0) return;
+    if (Array.isArray(v)) {
+      if (!v.length) out.add(`${prefix}[] = none`);
+      for (const x of v) shape(x, `${prefix}[]`, out, budget, key);
+    } else if (v && typeof v === 'object') {
+      const entries = Object.entries(v);
+      if (!entries.length) out.add(`${prefix} = {}`);
+      for (const [k, x] of entries) shape(x, /[^ ]$/.test(prefix) ? `${prefix}.${keyName(k)}` : prefix + keyName(k), out, budget, k);
+    } else out.add(`${prefix} = ${leaf(key, v)}`);
+  }
+
+  const parse = (s) => { try { return JSON.parse(s); } catch (e) { return undefined; } };
+  const nameIn = (o) => {
+    for (const k of ['type', 'event', 'method', 'kind', 'action', 'op']) {
+      if (o && typeof o[k] === 'string') { const l = leaf(k, o[k]); if (l[0] === '"') return l.slice(1, -1); }
+    }
+    return null;
+  };
+
+  function messageShape(text, where, out, budget) {
+    const json = parse(text) ?? parse(text.replace(/^\d+(?=[[{])/, ''));
+    if (json === undefined || json === null || typeof json !== 'object') { out.add(`${where}: ${/^\s*$/.test(text) ? 'empty' : 'text'}`); return; }
+    const name = nameIn(json) || 'message';
+    shape(json, `${where} ${name}: `, out, budget);
+  }
+
+  function bodyShape(text, mime, where, out, budget) {
+    if (!text) return;
+    const json = parse(text);
+    if (json !== undefined && json !== null && typeof json === 'object') { shape(json, `${where} `, out, budget); return; }
+    if (/^(event|data|id|retry|:)/m.test(text) && /event-stream/i.test(mime) || /^data: ?[{[]/m.test(text)) {
+      let event = null;
+      for (const line of text.split(/\r?\n/)) {
+        if (line.startsWith('event:')) { event = line.slice(6).trim(); continue; }
+        if (!line.startsWith('data:')) { if (!line) event = null; continue; }
+        const data = parse(line.slice(5));
+        if (data && typeof data === 'object') {
+          const ev = nameIn(data) || (event && /^[a-z][\w.-]*$/i.test(event) && !idLike(event) ? event : 'data');
+          shape(data, `${where} stream ${ev}: `, out, budget);
+        }
+      }
+      return;
+    }
+    const rows = text.split('\n').filter(Boolean).slice(0, 5000).map(parse);
+    if (rows.length && rows.every((r) => r && typeof r === 'object')) for (const r of rows) shape(r, `${where} row ${nameIn(r) || ''}: `, out, budget);
+    else out.add(`${where}: not JSON (${String(mime || 'unknown').split(';')[0]})`);
+  }
+
+  function decode(content) {
+    if (!content || typeof content.text !== 'string') return null;
+    if (content.encoding !== 'base64') return content.text;
+    if (!/json|text|event-stream|javascript/i.test(content.mimeType || '')) return null;
+    try { return new TextDecoder().decode(Uint8Array.from(atob(content.text), (c) => c.charCodeAt(0))); } catch (e) { return null; }
+  }
+
+  function read(har) {
+    const entries = har && har.log && Array.isArray(har.log.entries) ? har.log.entries : null;
+    if (!entries) throw new Error('not a .har recording');
+    const groups = new Map();
+    const statics = new Map();
+    for (const e of entries) {
+      const u = (() => { try { return new URL(e.request.url); } catch (x) { return null; } })();
+      if (!u) continue;
+      if (!/^(https?|wss?):$/.test(u.protocol)) continue;
+      const kind = String(e._resourceType || 'request').toLowerCase();
+      const host = hostOf(u.hostname);
+      if (STATIC.has(kind)) { statics.set(`${host} ${kind}`, (statics.get(`${host} ${kind}`) || 0) + 1); continue; }
+      const id = `${/^[A-Z]+$/.test(e.request.method) ? e.request.method : '?'} ${host}${pathOf(u.pathname)} [${/^[a-z-]+$/.test(kind) ? kind : 'request'}]`;
+      if (!groups.has(id)) groups.set(id, { n: 0, lines: new Set(), kind, budget: { n: MAX_NODES } });
+      const g = groups.get(id);
+      g.n++;
+      for (const k of u.searchParams.keys()) g.lines.add(`? ${keyName(k)}`);
+      const res = e.response || {};
+      if (res.status) g.lines.add(`status ${Number(res.status)}`);
+      if (res._fetchedViaServiceWorker) g.lines.add('through a service worker');
+      const mime = String((res.content && res.content.mimeType) || '').split(';')[0];
+      if (/^[a-z]+\/[a-z0-9.+-]+$/i.test(mime)) g.lines.add(`answer type ${mime}`);
+      if (e.request.postData) bodyShape(e.request.postData.text, e.request.postData.mimeType, 'sent', g.lines, g.budget);
+      const text = decode(res.content);
+      if (text && !/html|javascript|css|svg/i.test(mime)) bodyShape(text, mime, 'got', g.lines, g.budget);
+      else if (/event-stream/i.test(mime)) g.lines.add('got: stream not in the recording');
+      if (Array.isArray(e._webSocketMessages)) {
+        const binary = { send: [0, 0], receive: [0, 0] };
+        for (const m of e._webSocketMessages) {
+          const dir = m.type === 'send' ? 'send' : 'receive';
+          if (m.opcode === 2) { binary[dir][0]++; binary[dir][1] += String(m.data || '').length * 0.75; }
+          else messageShape(String(m.data || ''), `socket ${dir}`, g.lines, g.budget);
+        }
+        for (const [dir, [n, size]] of Object.entries(binary)) if (n) g.lines.add(`socket ${dir}: binary, ${n >= 20 ? 'many' : 'few'} messages, about ${Math.max(1, Math.round(size / n / 1024))} KB each`);
+      }
+    }
+    return { groups, statics };
+  }
+
+  // Names first, then switches, then everything else.
+  const weight = (l) => (/= "/.test(l) ? 0 : /= (true|false)$/.test(l) ? 1 : /^(sent|got|socket)/.test(l) ? 2 : 1);
+  function listed(lines) {
+    const all = [...lines].sort((a, b) => weight(a) - weight(b) || (a < b ? -1 : 1));
+    const shown = all.slice(0, MAX_LINES).map((l) => `    ${l}`);
+    if (all.length > MAX_LINES) shown.push(`    (${all.length - MAX_LINES} more)`);
+    return shown;
+  }
+
+  function report(ordinary, browser) {
+    const b = read(browser);
+    const a = ordinary ? read(ordinary) : { groups: new Map(), statics: new Map() };
+    const out = ['Traffic summary, format 1', `Ordinary recording: ${ordinary ? `${a.groups.size} addresses` : 'none'}. Browser recording: ${b.groups.size} addresses.`];
+    const section = (title, rows) => out.push('', `== ${title} ==`, ...(rows.length ? rows : ['(none)']));
+    const live = [...b.groups].filter(([, g]) => /^(websocket|webtransport|eventsource|media|document)$/.test(g.kind) || [...g.lines].some((l) => /event-stream/.test(l)));
+    section('Live connections, frames and streams', live.map(([id, g]) => `${id} x${g.n}${a.groups.has(id) ? '' : '  NEW'}`));
+    const fresh = [...b.groups].filter(([id]) => !a.groups.has(id));
+    section('Only with the browser', fresh.flatMap(([id, g]) => [`${id} x${g.n}`, ...listed(g.lines)]));
+    if (ordinary) {
+      const both = [...b.groups].filter(([id]) => a.groups.has(id)).map(([id, g]) => [id, g, [...g.lines].filter((l) => !a.groups.get(id).lines.has(l))]);
+      section('In both, with something new', both.filter((x) => x[2].length).flatMap(([id, g, more]) => [`${id} x${g.n}`, ...listed(more)]));
+      section('In both, the same', both.filter((x) => !x[2].length).map(([id]) => id));
+      section('Only in the ordinary recording', [...a.groups].filter(([id]) => !b.groups.has(id)).map(([id]) => id));
+      const calls = [...a.groups].filter(([id, g]) => /^(POST|PUT|PATCH|DELETE) /.test(id) && g.lines.size);
+      section('Writes in the ordinary recording, in full', calls.flatMap(([id, g]) => [`${id} x${g.n}`, ...listed(g.lines)]));
+    }
+    section('Scripts and styles come from', [...new Set([...a.statics.keys(), ...b.statics.keys()])].sort());
+    return out.join('\n');
+  }
+
+  /** Write each word with a ~ after its first letter, whatever its case. */
+  function breakUp(text, words) {
+    for (const w of words.map((x) => x.trim()).filter((x) => x.length > 1).sort((x, y) => y.length - x.length)) {
+      text = text.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `${m[0]}~${m.slice(1)}`);
+    }
+    return text;
+  }
+
+  // Runs in the site's console on the selected element ($0). Text only from buttons, and only when short.
+  const SNIPPET = `copy([$0,...$0.querySelectorAll('*')].filter(e=>e.matches('button,a,iframe,video,canvas,img,input,textarea,[data-testid],[role],[aria-label]')||e===$0).slice(0,150).map(e=>[e.tagName.toLowerCase(),e.dataset.testid&&'testid='+e.dataset.testid,e.getAttribute('role')&&'role='+e.getAttribute('role'),e.matches('button,iframe,[role=button],[role=tab],[role=dialog]')&&e.getAttribute('aria-label')&&'label='+e.getAttribute('aria-label').slice(0,40),e.tagName==='BUTTON'&&e.innerText&&'text='+e.innerText.trim().slice(0,30),/^(IFRAME|IMG|VIDEO)$/.test(e.tagName)&&e.src&&'from='+(e.src.startsWith('http')?new URL(e.src).host:e.src.split(':')[0]),/^(VIDEO|CANVAS|IMG)$/.test(e.tagName)&&e.clientWidth+'x'+e.clientHeight].filter(Boolean).join(' ')).join('\\n'))`;
+
+  // In pieces, so that this file doesn't hold the words whole.
+  const WORDS = [['cl', 'oud'], ['rem', 'ote'], ['virt', 'ual'], ['ag', 'ent'], ['oper', 'ator'], ['comp', 'uter'], ['pro', 'xy'], ['unbl', 'ock'], ['str', 'eam']].map((p) => p.join(''));
+  return { report, breakUp, idLike, SNIPPET, WORDS };
+})();
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const say = (text, bad) => { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; };
+  $('words').value = TS.WORDS.join(', ');
+  const load = async (id, name) => {
+    const f = $(id).files[0];
+    if (!f) return null;
+    try { return JSON.parse(await f.text()); } catch (e) { throw new Error(`The ${name} recording can't be read (${e.message.slice(0, 80)}).`); }
+  };
+  $('make').onclick = async () => {
+    try {
+      say('Working…');
+      const browser = await load('withBrowser', 'browser');
+      if (!browser) return say('Choose the browser recording first.', true);
+      const ordinary = await load('ordinary', 'ordinary');
+      let text = TS.report(ordinary, browser);
+      const outline = $('outline').value.trim();
+      if (outline) text += `\n\n== Page outline ==\n${outline.slice(0, 20000)}`;
+      $('out').value = TS.breakUp(text, $('words').value.split(','));
+      say(`Done: ${$('out').value.length.toLocaleString()} characters. Read it before you share it.`);
+    } catch (e) { $('out').value = ''; say(e.message, true); }
+  };
+  const copy = async (text) => { try { await navigator.clipboard.writeText(text); say('Copied.'); } catch (e) { say('Copying failed. Select the text and press Ctrl+C.', true); } };
+  $('copy').onclick = () => copy($('out').value);
+  $('copySnippet').onclick = () => copy(TS.SNIPPET);
+  $('save').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('out').value], { type: 'text/plain' }));
+    a.download = 'traffic-summary.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Personal Embedded Media Blocker",
+  "version": "3.1",
+  "description": "Blocks YouTube embeds outside youtube.com, Drive-hosted media outside drive.google.com, images in Gmail, and Picture-in-Picture.",
+  "minimum_chrome_version": "145",
+  "action": {
+    "default_icon": "icon_19.png",
+    "default_title": "Personal Embedded Media Blocker — always on, no settings"
+  },
+  "icons": {
+    "128": "icon_128.png"
+  },
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ruleset_1",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "update_url": "https://edge.microsoft.com/extensionwebstorebase/v1/crx"
+}

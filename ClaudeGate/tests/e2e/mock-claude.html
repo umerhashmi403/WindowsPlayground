@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mock claude.ai</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; padding: 20px 20px 220px; max-width: 760px; }
+  [data-testid="user-message"] { background: #eef; padding: 8px 10px; border-radius: 8px; margin: 8px 0 8px 80px; }
+  .font-claude-response { padding: 8px 10px; margin: 8px 80px 8px 0; border-left: 3px solid #c96; }
+  fieldset { position: fixed; bottom: 16px; left: 20px; right: 20px; max-width: 760px; border: 1px solid #ccc; border-radius: 12px; background: #fff; }
+  [data-testid="chat-input"] { min-height: 40px; outline: none; padding: 6px; }
+  #errors { color: #b00; }
+  .tools button { margin: 2px; }
+</style>
+</head>
+<body>
+<div id="messages"></div>
+<div id="errors" data-testid="error"></div>
+<div class="tools">
+  <button id="retry">Retry last</button> <button id="stop">Stop</button>
+  <textarea id="editBox" rows="1"></textarea><button id="editSave">Save edit</button>
+  <input id="xhrText"><button id="xhrSend">XHR send</button>
+  <button id="workerSend">Worker send</button>
+  <button id="swSend">SW send</button>
+  <button id="unknownWrite">Unknown write</button>
+  <button id="uploadApi">Upload API</button>
+  <button id="wsOpen">Open socket</button>
+  <span id="out"></span>
+</div>
+<fieldset>
+  <div data-testid="chat-input" class="ProseMirror" contenteditable="true" aria-label="Write your prompt to Claude"></div>
+  <input type="file" id="file">
+  <button aria-label="Upload file" id="uploadBtn">📎</button>
+  <button aria-label="Use voice mode" id="voice">🎤</button>
+  <button aria-label="Send message" id="send">Send</button>
+</fieldset>
+<script>
+  const ORG = 'org1';
+  const CONV = (location.pathname.match(/\/chat\/([^/]+)/) || [])[1] || crypto.randomUUID();
+  const base = `/api/organizations/${ORG}/chat_conversations/${CONV}`;
+  let messages = [];
+  let leaf = null;
+  const $ = (id) => document.getElementById(id);
+  const out = (t) => { $('out').textContent = t; };
+  window.__events = [];
+
+  const shownText = (m) => m.text || (m.content || []).map((c) => (c.type === 'text' ? c.text : c.input && c.input.content) || '').join('\n');
+  // What a reader sees of Markdown: the marks are gone.
+  const plain = (t) => t.replace(/^#+ /gm, '').replace(/^\d+\. /gm, '').replace(/[*`]/g, '');
+  let stop = null; // the running reply's AbortController
+  window.__extra = {}; // more fields for the next completion body
+
+  function render() {
+    const box = $('messages');
+    box.replaceChildren();
+    for (const m of messages) {
+      const d = document.createElement('div');
+      if (m.sender === 'human') d.setAttribute('data-testid', 'user-message');
+      else { d.className = 'font-claude-response'; d.setAttribute('data-testid', 'assistant-message'); }
+      d.dataset.uuid = m.uuid;
+      d.textContent = m.sender === 'human' ? shownText(m) : plain(shownText(m));
+      box.append(d);
+    }
+  }
+
+  async function load() {
+    const r = await fetch(base + '?tree=True&rendering_mode=messages');
+    const j = await r.json();
+    messages = j.chat_messages;
+    leaf = j.current_leaf_message_uuid;
+    render();
+    window.__loaded = true;
+  }
+
+  async function readSse(resp, msg) {
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (!line.startsWith('data:')) continue;
+        const ev = JSON.parse(line.slice(5));
+        if (ev.type === 'content_block_delta') { msg.text += ev.delta.text; render(); }
+      }
+    }
+  }
+
+  function showError(t) { $('errors').textContent = t; window.__events.push('error:' + t); }
+
+  async function sendPrompt(prompt, parent) {
+    $('errors').textContent = '';
+    const human = crypto.randomUUID();
+    const assistant = crypto.randomUUID();
+    const h = { uuid: human, parent_message_uuid: parent, sender: 'human', text: prompt };
+    const a = { uuid: assistant, parent_message_uuid: human, sender: 'assistant', text: '' };
+    messages.push(h, a);
+    render();
+    let resp;
+    stop = new AbortController();
+    try {
+      resp = await fetch(base + '/completion', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, signal: stop.signal,
+        body: JSON.stringify({ ...window.__extra, prompt, parent_message_uuid: parent, timezone: 'America/Chicago', attachments: [], files: [],
+          turn_message_uuids: { human_message_uuid: human, assistant_message_uuid: assistant } }),
+      });
+    } catch (e) {
+      messages.splice(messages.indexOf(h), 2); render();
+      showError('network: ' + e.message);
+      return false;
+    }
+    if (!resp.ok) {
+      const j = await resp.json().catch(() => ({}));
+      messages.splice(messages.indexOf(h), 2); render();
+      showError((j.error && j.error.message) || ('HTTP ' + resp.status));
+      return false;
+    }
+    window.__events.push('streaming:' + prompt);
+    try { await readSse(resp, a); } catch (e) { window.__events.push('stopped:' + prompt); return true; }
+    leaf = assistant;
+    window.__events.push('sent:' + prompt);
+    if (messages.length <= 2) fetch(base + '/title', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message_content: `Message 1:\n\n${prompt}\n\n`, recent_titles: [] }) });
+    return true;
+  }
+
+  async function sendFromComposer() {
+    const c = document.querySelector('[data-testid="chat-input"]');
+    const text = c.innerText.trim();
+    if (!text) return;
+    c.textContent = '';
+    const ok = await sendPrompt(text, leaf);
+    if (!ok) c.textContent = text;
+  }
+
+  document.querySelector('[data-testid="chat-input"]').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendFromComposer(); }
+  });
+  $('send').addEventListener('click', sendFromComposer);
+
+  $('retry').addEventListener('click', () => retry());
+  $('stop').addEventListener('click', () => stop && stop.abort());
+
+  async function retry(uuid) {
+    $('errors').textContent = '';
+    const lastHuman = messages.find((m) => m.uuid === uuid) || [...messages].reverse().find((m) => m.sender === 'human');
+    const a = { uuid: crypto.randomUUID(), parent_message_uuid: lastHuman.uuid, sender: 'assistant', text: '' };
+    let resp;
+    try {
+      resp = await fetch(base + '/retry_completion', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ parent_message_uuid: lastHuman.uuid, timezone: 'America/Chicago' }) });
+    } catch (e) { return showError('network: ' + e.message); }
+    if (!resp.ok) { const j = await resp.json().catch(() => ({})); return showError((j.error && j.error.message) || resp.status); }
+    messages.push(a); render();
+    await readSse(resp, a);
+    window.__events.push('retried');
+  }
+  window.__retry = retry;
+
+  $('editSave').addEventListener('click', () => {
+    const lastHuman = [...messages].reverse().find((m) => m.sender === 'human');
+    sendPrompt($('editBox').value, lastHuman ? lastHuman.parent_message_uuid : null);
+  });
+
+  $('xhrSend').addEventListener('click', () => {
+    const x = new XMLHttpRequest();
+    x.open('POST', base + '/completion');
+    x.setRequestHeader('content-type', 'application/json');
+    x.onload = () => { out('xhr:' + x.status); window.__events.push('xhr:' + x.status); };
+    x.onerror = () => { out('xhr:error'); window.__events.push('xhr:error'); };
+    x.send(JSON.stringify({ prompt: $('xhrText').value, parent_message_uuid: leaf, attachments: [], files: [] }));
+  });
+
+  $('workerSend').addEventListener('click', () => {
+    const w = new Worker('/worker.js');
+    w.onmessage = (e) => { out(e.data); window.__events.push(e.data); };
+    w.postMessage($('xhrText').value);
+  });
+
+  $('swSend').addEventListener('click', async () => {
+    const reg = await navigator.serviceWorker.register('/page-sw.js');
+    await navigator.serviceWorker.ready;
+    navigator.serviceWorker.onmessage = (e) => { out(e.data); window.__events.push(e.data); };
+    (reg.active || navigator.serviceWorker.controller).postMessage($('xhrText').value);
+  });
+
+  $('unknownWrite').addEventListener('click', async () => {
+    try {
+      const r = await fetch(`/api/organizations/${ORG}/brand_new_feature`, { method: 'POST', body: '{}' });
+      out('unknown:' + r.status); window.__events.push('unknown:' + r.status);
+    } catch (e) { out('unknown:error'); window.__events.push('unknown:error'); }
+  });
+
+  $('uploadApi').addEventListener('click', async () => {
+    try {
+      const fd = new FormData(); fd.append('file', new Blob(['hi']), 'a.txt');
+      const r = await fetch(`/api/organizations/${ORG}/upload`, { method: 'POST', body: fd });
+      out('upload:' + r.status); window.__events.push('upload:' + r.status);
+    } catch (e) { out('upload:error'); window.__events.push('upload:error'); }
+  });
+
+  // A frame's own fetch, taken the moment the frame exists.
+  window.__frameSend = async (prompt) => {
+    const f = document.createElement('iframe');
+    document.body.append(f);
+    try {
+      const r = await f.contentWindow.fetch(base + '/completion', { method: 'POST', body: JSON.stringify({ prompt, attachments: [], files: [] }) });
+      window.__events.push('frame:' + r.status);
+    } catch (e) { window.__events.push('frame:error'); }
+  };
+
+  // Background traffic the gate has never heard of.
+  window.__telemetry = async (n) => {
+    for (let i = 0; i < n; i++) await fetch(`/api/organizations/${ORG}/pings/${crypto.randomUUID()}`, { method: 'POST', body: '{}' }).catch(() => {});
+    window.__events.push('telemetry');
+  };
+
+  $('wsOpen').addEventListener('click', () => {
+    try {
+      const ws = new WebSocket('wss://claude.ai/ws');
+      ws.onerror = () => window.__events.push('ws:error');
+      window.__events.push('ws:created');
+    } catch (e) { window.__events.push('ws:threw:' + e.name); }
+  });
+
+  $('file').addEventListener('change', () => { window.__events.push('file:' + $('file').files.length); });
+  $('uploadBtn').addEventListener('click', () => { window.__events.push('uploadBtn'); });
+  $('voice').addEventListener('click', () => { window.__events.push('voiceBtn'); });
+
+  load();
+</script>
+</body>
+</html>

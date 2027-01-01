@@ -1,0 +1,5 @@
+# The same line endings everywhere, so that the package is the same wherever it is built
+* text=auto eol=lf
+# Files that Windows tools read directly
+*.reg text eol=crlf
+*.ps1 text eol=crlf

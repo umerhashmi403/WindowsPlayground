@@ -1,0 +1,266 @@
+{
+  "_comment0": "EXAMPLE. Copy this file to policy.json, then change the account names, sites and hours to your own. policy.json is git-ignored: keep the real one private. The sites and hours below are placeholders.",
+  "_comment1": "CTEnforcer policy. Lives at C:\\Program Files\\CTEnforcer\\policy.json (admin-write only). Re-read within ~1s. Days: 0=Sun 1=Mon 2=Tue 3=Wed 4=Thu 5=Fri 6=Sat. A window with End <= Start spans midnight.",
+  "_comment2": "UserB: may remain signed in ONLY during AllowWindows. BASELINE slots 08:00-09:00 and 18:00-19:00 apply EVERY day (Sun-Sat). Saturday ALSO has an extra block 08:00-19:00 flagged Forfeitable. If the user forfeits a Saturday (EnableSaturdayForfeit), ONLY that extra block is dropped -- the 08:00-09:00 and 18:00-19:00 baseline slots still apply that Saturday. Outside all applicable windows, FrozenAction fires. A window with no Forfeitable field defaults to NOT forfeitable.",
+  "_comment3": "FrozenAction 'shutdown' powers off (kicks UserB out). Change to 'logoff' for sign-out without power-off.",
+  "_comment4": "UserWebRules = PER-USER site blocking. A rule targets Users[] or User. Each rule BLOCKS its Domains whenever NOT inside an AllowWindow; AllowWindows empty/null => ALWAYS blocked. Service UNIONS all rules per user and writes that user's Edge URLBlocklist into HKU\\<SID>, re-asserting every ~1s. A bare host 'youtube.com' covers subdomains. IMPORTANT: Edge URLBlocklist has NO 'host.*' TLD wildcard -- list each real host (e.g. 'example.com','example.org'); 'example.*' matches nothing. Keep machine WebsiteBlocks URLBlocklist OFF while using per-user rules.",
+  "_comment5": "TitleBlocks = window-TITLE blocking via CTTitleAgent (HIGH, per session). Glob with * and ? wildcards, case-insensitive. '*Steam*Browser*' matches both 'Steam Browser' and 'Steam - Browser'.",
+  "_comment6b": "Allow[] on a UserWebRule = Edge URLAllowlist carve-outs that OVERRIDE the blocklist, for allowing specific pages/paths on an otherwise-blocked site. A MORE-SPECIFIC allow beats a broader block (e.g. Domains has 'youtube.com' and Allow has 'youtube.com/feed/subscriptions' or 'www.youtube.com/@SomeChannel'). Allow entries apply ALWAYS (they only matter when a block would catch them). The service OWNS and locks the user's URLAllowlist too -- required, else the user could add their own allow (e.g. '*') to defeat every block.",
+  "BlockedUsers": [
+    "UserB"
+  ],
+  "FrozenAction": "shutdown",
+  "FrozenSchedule": [],
+  "AllowWindows": [
+    {
+      "_note": "Baseline everyday slot -- NOT forfeitable; applies Sun-Sat, including a forfeited Saturday.",
+      "Days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "Start": "08:00",
+      "End": "09:00"
+    },
+    {
+      "_note": "Baseline everyday slot -- NOT forfeitable; applies Sun-Sat, including a forfeited Saturday.",
+      "Days": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "Start": "18:00",
+      "End": "19:00"
+    },
+    {
+      "_note": "Extra Saturday block. Forfeitable: dropped on a forfeited Saturday, leaving only the 08:00-09:00 and 18:00-19:00 baseline slots above.",
+      "Days": [
+        6
+      ],
+      "Start": "08:00",
+      "End": "19:00",
+      "Forfeitable": true
+    }
+  ],
+  "UserWebRules": [
+    {
+      "_note": "Shared always-on blocklist, both accounts, all times.",
+      "Users": [
+        "UserA",
+        "UserB"
+      ],
+      "Domains": [
+        "example.com",
+        "example.org",
+        "edge://accessibility",
+        "edge://bluetooth-internals",
+        "edge://browser-essentials",
+        "edge://chrome-finds-internals",
+        "edge://commerce-internals",
+        "file://*",
+        "data:*",
+        "edge://compat",
+        "blob:*",
+        "read:*",
+        "edge://components",
+        "edge://conflicts",
+        "edge://connectors-internals",
+        "edge://contextual-cueing-internals",
+        "edge://crashes",
+        "edge://actor-internals",
+        "edge://credits",
+        "edge://cross-device-signin-qr-bubble",
+        "edge://data-viewer",
+        "edge://device-log",
+        "edge://discards",
+        "edge://download-internals",
+        "edge://edge-dlp-internals",
+        "edge://edge-urls",
+        "edge://enp",
+        "edge://extensions",
+        "edge://agent-internals",
+        "edge://extensions-internals",
+        "edge://flags",
+        "edge://gpu",
+        "edge://help",
+        "edge://histograms",
+        "edge://history-clusters-internals",
+        "edge://indexeddb-internals",
+        "edge://inspect",
+        "edge://interstitials",
+        "edge://launch-source",
+        "edge://app-service-internals",
+        "edge://local-state",
+        "edge://mam-internals",
+        "edge://management",
+        "edge://media-engagement",
+        "edge://media-internals",
+        "edge://metrics-internals",
+        "edge://modules",
+        "edge://net-export",
+        "edge://net-internals",
+        "edge://network-errors",
+        "edge://application-guard-internals",
+        "edge://ntp-tiles-internals",
+        "edge://omnibox",
+        "edge://on-device-internals",
+        "edge://optimization-guide-internals",
+        "edge://password-manager-internals",
+        "edge://pre-launch-fre",
+        "edge://predictors",
+        "edge://prefs-internals",
+        "edge://private-aggregation-internals",
+        "edge://process-internals",
+        "edge://apps",
+        "edge://profile-internals",
+        "edge://push-internals",
+        "edge://quota-internals",
+        "edge://sandbox",
+        "edge://security-diagnostics",
+        "edge://serviceworker-internals",
+        "edge://settings",
+        "edge://signin-internals",
+        "edge://site-engagement",
+        "edge://skills",
+        "edge://attribution-internals",
+        "edge://subresource-filter-internals",
+        "edge://suggest-internals",
+        "edge://sync-internals",
+        "edge://system",
+        "edge://tab-search.top-chrome",
+        "edge://tabs-from-other-devices.top-chrome",
+        "edge://terms",
+        "edge://topics-internals",
+        "edge://tracing",
+        "edge://translate-internals",
+        "edge://autofill-internals",
+        "edge://ukm",
+        "edge://updater",
+        "edge://usb-internals",
+        "edge://user-actions",
+        "edge://wallet",
+        "edge://wallet/passwords",
+        "edge://web-app-internals",
+        "edge://webnn-internals",
+        "edge://webrtc-internals",
+        "edge://webrtc-logs",
+        "edge://blob-internals",
+        "edge://webui-browser",
+        "edge://webui-toolbar.top-chrome",
+        "edge://webxr-internals",
+        "edge://workspaces-internals"
+      ],
+      "AllowWindows": []
+    },
+    {
+      "_note": "UserA: these sites are allowed ONLY 09:00-12:00 and 18:00-19:00; blocked otherwise. To block a site at ALL times instead, move it into the shared rule above. No TLD wildcards -- add each host explicitly.",
+      "User": "UserA",
+      "Domains": [
+        "video.example",
+        "social.example"
+      ],
+      "Allow": [],
+      "AllowWindows": [
+        {
+          "Days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "Start": "09:00",
+          "End": "12:00"
+        },
+        {
+          "Days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "Start": "18:00",
+          "End": "19:00"
+        }
+      ]
+    }
+  ],
+  "_comment8": "DownloadRestrict = TIMED, SELF-IMPOSED Edge DownloadRestrictions (opt-in, tighten-only). A listed user asks for it in the request window (CTRequest.exe -> My requests): a level 1|2|3|4, a time in minutes, hours or days, and optionally a start up to MaxDelayMinutes ahead (0 = 1440 = 1 day; 0 in the window = now). A scheduled restriction can't be cancelled or shortened either, not even before it starts. Requests come ONLY from that window (local pipe; no drop folders). Edge levels: 1 block dangerous, 2 block potentially dangerous, 3 block ALL, 4 block malicious (0 = the unrestricted default; not requestable). Strictness order: 4 < 1 < 2 < 3. The request is attributed to the account running the request window. The service keeps an admin-only HKLM ledger of one expiry per user per level; a new request can only EXTEND an expiry, never shorten or cancel one, and the effective level is the strictest level still active (overlapping requests union). While active, the service holds HKU\\<SID>\\...\\Edge\\DownloadRestrictions at that level, re-asserts it every ~1 s, locks the Edge key (when LockUserPolicyAcl is true) and force-closes that user's Edge in the console session whenever it has to RAISE the live value (new/stronger request, service restart, or tampering) so Edge re-reads policy at once. Expiry and de-escalation never close Edge. Users = accounts that may request AND that the service enforces on. AllowedLevels = levels a request may use (empty = all four). MaxMinutes = cap per request, longer requests are clamped (0 = 10080 = 7 days). Enabled=false makes the service release the value for the listed users. Stopping the service (admin) releases the value; the ledger survives, so a restart re-imposes the time left. Admin early-cancel: delete the whole HKLM\\SOFTWARE\\CTEnforcer\\DownloadRestrict\\<SID> key (its L1..L4 values AND any scheduled P<level>-<start> values; deleting only L1..L4 leaves scheduled ones to start later), or stop the service. Applies to Edge only, and not to Save-page-as / Save-as-PDF. NoEdgeKeyLock=true skips locking the user's Edge policy key itself (safety valve; leaves only the 1 s re-assertion + tamper kill).",
+  "DownloadRestrict": {
+    "Enabled": true,
+    "Users": [
+      "UserA",
+      "UserB"
+    ],
+    "AllowedLevels": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "MaxMinutes": 10080,
+    "MaxDelayMinutes": 1440,
+    "NoEdgeKeyLock": false
+  },
+  "_comment9": "Pause = TIMED PAUSE set by an ADMIN from the request window (CTRequest.exe -> Pause tab -> Windows asks for the admin password). The admin picks what to pause: website blocks, sign-in schedule shutdown, window-title blocking, app blocking, and/or self-set commitments (download restrictions, Saturday forfeits, temporary blocks). Stored in HKLM\\SOFTWARE\\CTEnforcer\\Pause (admin-write only). ANY account can end it early (request window -> Pause tab -> End pause now). Everything paused comes back at once when it ends (Edge closes; a blocked account outside its hours is acted on). Enabled=false (or no Pause block) => pauses are ignored. MaxMinutes = longest pause from when it was set (0 = 1440 = 1 day). A website pause lifts EVERY website entry for its duration, browser-internal pages (edge://, extension://, file://, ...) included.",
+  "Pause": {
+    "Enabled": true,
+    "MaxMinutes": 1440
+  },
+  "_comment10": "TempBlock = TEMPORARY SIGN-IN BLOCK of the BlockedUsers accounts (UserB), set by ANY account from the request window (CTRequest.exe -> Block UserB tab): it starts in x minutes and lasts y minutes. While it runs, a signed-in UserB gets FrozenAction (shutdown) at any hour, whatever AllowWindows say. TIGHTEN-ONLY: once recorded (HKLM\\SOFTWARE\\CTEnforcer\\TempBlocks, admin-write only) it can't be cancelled or shortened, not even before it starts; a new block only adds time. An admin pause of the sign-in schedule or of self-set commitments suspends it (its time keeps running). Enabled=false (or no TempBlock block) => off and recorded blocks are ignored. MaxDelayMinutes = latest start (0 = 1440 = 1 day). MaxMinutes = longest single block (0 = 10080 = 7 days). Admin early-cancel: delete the values under that key.",
+  "TempBlock": {
+    "Enabled": true,
+    "MaxDelayMinutes": 1440,
+    "MaxMinutes": 10080
+  },
+  "_comment11": "Blocksets = lists of PROGRAMS, WINDOW TITLES and WEBSITES blocked for the Users accounts, made by ANY account from the request window (CTRequest.exe -> Blocksets tab). Weekly: a 7-day grid of half-hour slots (local time) plus a lock-until date; One time: starts in x minutes, lasts y minutes, locked until it ends. While LOCKED a blockset can only be made stricter (add items/accounts/slots, lock longer) and can't be deleted; after the lock date any account may change or delete it; before it, only an administrator can unlock it (Unlock (admin) in the window = the admin password). Ledger: HKLM\\SOFTWARE\\CTEnforcer\\Blocksets (one JSON value per blockset, admin-write only). Programs are stopped only when they run as a listed account; websites go into that account's Edge URLBlocklist; titles are closed by CTTitleAgent. NEVER blocked: anything running at HIGH integrity or above (elevated), anything under C:\\Windows, a process that can't be inspected, CTEnforcer's own programs and core Windows shell processes. An admin pause of apps / websites / titles, or of self-set commitments, pauses that part of every blockset. ProtectedFolders: extra folders whose programs a blockset never stops or closes (CTEnforcer's and Cold Turkey's install folders are always protected); add the folder of any other self-control tool that runs as the user, e.g. C:\\Program Files\\Some Tool. Enabled=false => no new blocksets and recorded ones are ignored. MaxLockDays (0 = 365), MaxBlocksets (0 = 50), MaxOnceDelayMinutes (0 = 1440), MaxOnceMinutes (0 = 10080). Admin cleanup: delete a value (or the whole key) under that registry key.",
+  "Blocksets": {
+    "Enabled": true,
+    "Users": [
+      "UserA",
+      "UserB"
+    ],
+    "MaxLockDays": 365,
+    "MaxBlocksets": 50,
+    "MaxOnceDelayMinutes": 1440,
+    "MaxOnceMinutes": 10080,
+    "ProtectedFolders": []
+  },
+  "ConfigGuardFile": "",
+  "ConfigGuardGolden": "",
+  "ConfigGuardRestore": false,
+  "ConfigGuardFailClosed": false,
+  "DisableEdgeDoH": false,
+  "_comment6": "LockUserPolicyAcl: after writing a user's Edge URLBlocklist, SYSTEM locks that key's ACL so the standard user can't delete/edit it. Edge still reads it. false reverts; admin service stop clears the keys.",
+  "LockUserPolicyAcl": true,
+  "_comment7": "EnableSaturdayForfeit: one-way commitment device for UserB. The standard user can GIVE UP the next upcoming Saturday's allowance from the request window (CTRequest.exe -> My requests). The service records that one Saturday in an admin-only ledger (HKLM), and on that Saturday drops the Forfeitable allow-windows (the extra 08:00-19:00 block), leaving the non-forfeitable baseline slots 08:00-09:00 and 18:00-19:00 still open; outside those, FrozenAction fires => shutdown if they sign in. It only TIGHTENS: the user cannot cancel a forfeit, and ONLY the one named Saturday is affected -- the following Saturday is unblocked as normal. Mid-week request => this coming Saturday; a request on Saturday at/after 03:00 => next Saturday (can't retroactively forfeit a day already underway). The 03:00 cut-off is fixed in the code (NextForfeitableSaturday), whatever hours are set here.",
+  "EnableSaturdayForfeit": true,
+  "WebsiteBlocks": [],
+  "TitleBlocks": [
+    {
+      "Patterns": [
+        "*Steam*Browser*"
+      ],
+      "Users": [
+        "UserA",
+        "UserB"
+      ]
+    }
+  ],
+  "BlockedPaths": [],
+  "BlockedNames": [],
+  "Schedule": []
+}

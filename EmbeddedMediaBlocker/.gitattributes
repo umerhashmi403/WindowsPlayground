@@ -1,0 +1,5 @@
+# Keep these byte for byte as published in the store
+extension/*.json -text
+
+# Files that Windows tools read directly
+*.ps1 text eol=crlf

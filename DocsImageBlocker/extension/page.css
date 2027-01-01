@@ -1,0 +1,34 @@
+/*
+ * Inserted Image Blocker for Google Docs: images that are page elements rather than canvas paint.
+ * That is every image in the HTML views (published to the web, mobile basic),
+ * and the odd overlay in the editor. The picture is pushed out of its own box,
+ * which stays in place as a grey rectangle so the layout doesn't move.
+ */
+img[src*="docs-images-rt/"],
+img[src*=".googleusercontent.com/docs/"],
+img[src*=".googleusercontent.com/docsz/"],
+img[src*="docs.google.com/drawings/"],
+img[src^="/drawings/"],
+img[src^="blob:"],
+img[src^="filesystem:"] {
+  object-fit: none !important;
+  object-position: -99999px -99999px !important;
+  background: #e8eaed !important;
+}
+
+image[*|href*="docs-images-rt/"],
+image[*|href*=".googleusercontent.com/docs/"],
+image[*|href*=".googleusercontent.com/docsz/"],
+image[*|href*="docs.google.com/drawings/"],
+image[*|href^="blob:"],
+image[*|href^="filesystem:"] {
+  visibility: hidden !important;
+}
+
+[style*="docs-images-rt/"],
+[style*=".googleusercontent.com/docs/"],
+[style*=".googleusercontent.com/docsz/"],
+[style*="blob:"],
+[style*="filesystem:"] {
+  background-image: none !important;
+}

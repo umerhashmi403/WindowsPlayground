@@ -1,0 +1,61 @@
+:root {
+  --fg: #1f2328;
+  --muted: #59636e;
+  --line: #d8dee4;
+  --bg: #ffffff;
+  --panel: #f6f8fa;
+  --accent: #1f4b8f;
+  --accent-fg: #ffffff;
+  --danger: #a1260d;
+  --active: #8a2c0d;
+  --pending: #7a5a00;
+  --ok: #1a7f37;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6edf3;
+    --muted: #9da7b3;
+    --line: #30363d;
+    --bg: #0d1117;
+    --panel: #161b22;
+    --accent: #6ea0e6;
+    --accent-fg: #0d1117;
+    --danger: #ff7b5c;
+    --active: #ff9b70;
+    --pending: #e3b341;
+    --ok: #56d364;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 15px; margin: 0; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.error { color: var(--danger); margin: 6px 0; }
+.warn-text { color: var(--danger); font-weight: 600; margin: 4px 0 10px; }
+a.link { color: var(--accent); text-decoration: none; }
+a.link:hover { text-decoration: underline; }
+button {
+  font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--fg); cursor: pointer;
+}
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+button.wide { width: 100%; }
+input[type=text], input[type=number], input[type=datetime-local], textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; width: 100%;
+}
+textarea { resize: vertical; }
+.chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; border: 1px solid; }
+.chip.active { color: var(--active); border-color: var(--active); }
+.chip.pending { color: var(--pending); border-color: var(--pending); }
+.chip.expired { color: var(--muted); border-color: var(--line); }
+.chip.ok { color: var(--ok); border-color: var(--ok); }
+.chip.no { color: var(--danger); border-color: var(--danger); }
+.notice { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.notice.bad { border-color: var(--danger); }

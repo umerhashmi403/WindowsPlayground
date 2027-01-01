@@ -1,0 +1,20 @@
+# Visual Studio and WDK build output (binaries, symbols and logs carry local paths)
+.vs/
+x64/
+ARM64/
+Debug/
+Release/
+*.obj
+*.pdb
+*.sys
+*.cat
+*.tlog
+*.log
+*.ipch
+
+# Signing material
+*.cer
+*.pfx
+
+# Per-user settings (names the machine's test certificate)
+*.vcxproj.user

@@ -1,0 +1,34 @@
+Windows Registry Editor Version 5.00
+
+; Classifier Gate: machine policy for Microsoft Edge.
+; Replace EXTENSION_ID (two places plus the key path) with the ID that Partner
+; Center shows after the listing is published, and API_KEY with the
+; classifier key. Import as administrator, then open edge://policy and
+; press "Reload policies". Never commit a copy with the real key.
+;
+; Set every value here, in HKLM, even where it equals the default: a value set
+; only under HKCU would otherwise apply, and HKLM wins when both exist.
+
+; Force-install from Edge Add-ons. Pick a value name (here "10") not already
+; used under ExtensionInstallForcelist.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist]
+"10"="EXTENSION_ID;https://edge.microsoft.com/extensionwebstorebase/v1/crx"
+
+; Extension policy (chrome.storage.managed). Strings are REG_SZ, integers and
+; booleans are REG_DWORD (booleans 0 or 1). Numbers here are hexadecimal; what
+; each one means is in extension\managed_schema.json.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\3rdparty\extensions\EXTENSION_ID\policy]
+"ApiKey"="API_KEY"
+"ClassifierModel"="claude-haiku-5-5"
+"ClassifierEffort"=""
+"ClassifierMaxTokens"=dword:00000800
+"ClassifierTimeoutSeconds"=dword:0000000a
+"MaxRestrictions"=dword:00000003
+"MaxDelayMinutes"=dword:00002760
+"MaxDurationMinutes"=dword:0000a8c0
+"MaxRestrictionTextLength"=dword:00000fa0
+"MaxClassifiedChars"=dword:00030d40
+"ContextTurns"=dword:00000004
+"ReplyCheck"=dword:00000001
+"LogRetentionDays"=dword:0000001e
+"LogMessageText"=dword:00000001

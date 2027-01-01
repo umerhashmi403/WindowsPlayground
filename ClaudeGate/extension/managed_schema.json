@@ -1,0 +1,75 @@
+{
+  "type": "object",
+  "properties": {
+    "ApiKey": {
+      "title": "Anthropic API key",
+      "description": "Key for the classifier calls. Use a key from a workspace with a monthly spend limit.",
+      "type": "string"
+    },
+    "ClassifierModel": {
+      "title": "Classifier model",
+      "description": "Model ID for the classifier. Default: claude-haiku-5-5.",
+      "type": "string"
+    },
+    "ClassifierEffort": {
+      "title": "Classifier effort",
+      "description": "Effort level sent with each classifier call: low, medium, high, xhigh or max. Empty means the model's default.",
+      "type": "string"
+    },
+    "ClassifierMaxTokens": {
+      "title": "Classifier max tokens",
+      "description": "max_tokens for each classifier call, thinking included. Default: 2048.",
+      "type": "integer"
+    },
+    "ClassifierTimeoutSeconds": {
+      "title": "Classifier timeout (seconds)",
+      "description": "Per call, 2 to 40; one retry follows a failure. Default: 10.",
+      "type": "integer"
+    },
+    "MaxRestrictions": {
+      "title": "Cap on pending plus active restrictions",
+      "description": "Default: 3.",
+      "type": "integer"
+    },
+    "MaxDelayMinutes": {
+      "title": "Maximum delay before a restriction starts (minutes)",
+      "description": "Default: 10080 (7 days).",
+      "type": "integer"
+    },
+    "MaxDurationMinutes": {
+      "title": "Maximum duration of a restriction (minutes)",
+      "description": "Default: 43200 (30 days).",
+      "type": "integer"
+    },
+    "MaxRestrictionTextLength": {
+      "title": "Maximum restriction text length (characters)",
+      "description": "Default: 4000.",
+      "type": "integer"
+    },
+    "MaxClassifiedChars": {
+      "title": "Longest message the classifier will check (characters)",
+      "description": "Longer messages are blocked. Default: 200000.",
+      "type": "integer"
+    },
+    "ContextTurns": {
+      "title": "Context turns sent to the classifier",
+      "description": "Default: 4.",
+      "type": "integer"
+    },
+    "ReplyCheck": {
+      "title": "Check replies",
+      "description": "Classify each reply to an allowed message and hide it if it fails. Default: true.",
+      "type": "boolean"
+    },
+    "LogRetentionDays": {
+      "title": "Decision log retention (days)",
+      "description": "Default: 30.",
+      "type": "integer"
+    },
+    "LogMessageText": {
+      "title": "Store message text in the decision log",
+      "description": "Default: true.",
+      "type": "boolean"
+    }
+  }
+}

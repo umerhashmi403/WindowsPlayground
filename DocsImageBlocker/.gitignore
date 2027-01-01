@@ -1,0 +1,13 @@
+# Store packages and signing material
+dist/
+*.zip
+*.crx
+*.pem
+
+# Added by the browser when the folder is loaded unpacked
+_metadata/
+
+__pycache__/
+
+# Addresses of other people's documents, for the live tests
+tests/live-docs.json

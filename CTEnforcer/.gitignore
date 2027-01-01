@@ -1,0 +1,2 @@
+# The real rules (schedule, sites). Copy src/policy.example.json to src/policy.json and edit that.
+src/policy.json

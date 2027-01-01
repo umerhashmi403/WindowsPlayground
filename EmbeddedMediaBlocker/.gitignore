@@ -1,0 +1,11 @@
+# Store packages and signing material
+dist/
+*.zip
+*.crx
+*.pem
+
+# Added by the browser when the folder is loaded unpacked
+_metadata/
+_ruleset*
+
+__pycache__/
